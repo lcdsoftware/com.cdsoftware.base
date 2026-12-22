@@ -116,7 +116,8 @@ Nine packages are included under `com.cdsoftware.base/META-INF`. Package version
 | `2Pack_2.0.5.zip` | Further payment-report dictionary and related process/menu updates. |
 | `2Pack_2.0.6.zip` | Combined updates for Lirionizer, email processing, request tracking and payment reporting. |
 | `2Pack_2.0.7.zip` | Combined dictionary content including `RefreshMaterializedView` and its parameters. |
-| `2Pack_2.0.8.zip` | Latest included dictionary snapshot: all four processes, request email fields, theme/configuration resources and payment reporting metadata. |
+| `2Pack_2.0.8.zip` | Included dictionary snapshot: all four processes, request email fields, theme/configuration resources and payment reporting metadata. |
+| `2Pack_2.0.9.zip` | Panama Spanish (`es_PA`) translations for the Lirionizer process, menu, parameters and theme list. Updates only translation rows; preserves process IDs, menu tree, role access and attachments. |
 
 All four Java process classes have matching class entries in the included PackOut files. These files being present does not establish that they are installed in a runtime. Some packages include SQL that replaces existing process attachments or resets browser-title configuration; review import results and target settings.
 
