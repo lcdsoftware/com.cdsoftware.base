@@ -55,6 +55,7 @@ public class BuildArtifactValidator {
 				}
 			}
 			verifyPackagedDirectory(jar, sourceDirectory.resolve("OSGI-INF"), "OSGI-INF");
+			verifyPackagedDirectory(jar, sourceDirectory.resolve("home"), "home");
 			verifyPackagedDirectory(jar, sourceDirectory.resolve("META-INF"), "META-INF", "2Pack_", ".zip");
 		}
 		System.out.println("Validated artifact " + artifact);

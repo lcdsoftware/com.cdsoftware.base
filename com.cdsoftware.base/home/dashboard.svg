@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" fill="none">
+  <defs>
+    <style>
+      svg { --ink:#ce262e; --light:#ff7464; --dark:#931b2e; --soft:#ffe5e1; --contrast:#ff9f6b }
+      #primware:target ~ g { --ink:#625897; --light:#a49ce0; --dark:#403568; --soft:#ece9ff; --contrast:#84b952 }
+      #lirion-dark:target ~ g { --ink:#ff676e; --light:#fc4d5a; --dark:#ffc3c5; --soft:#543740; --contrast:#ffaf73; --tile:#cb303b }
+      #primware-dark:target ~ g { --ink:#b6a6ff; --light:#8978ed; --dark:#e0d9ff; --soft:#423a60; --contrast:#a3d774; --tile:#7162b6 }
+      #lirion-dark:target ~ g, #primware-dark:target ~ g {
+        --panel:url(#night); --rim:#55586b; --grid:#515467; --dial:#343749;
+      }
+    </style>
+    <linearGradient id="night" x2=".3" y2="1">
+      <stop stop-color="#3a3d51"/><stop offset="1" stop-color="#202332"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-50%" width="190%" height="220%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#342445" flood-opacity=".12"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#342445" flood-opacity=".04"/>
+    </filter>
+    <linearGradient id="glass" x2=".3" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="area"><path fill="url(#fade)" d="M0 0h320v142H0z"/></mask>
+    <path id="chart" d="M0 114 C27 110 33 75 58 80 S93 109 118 74 141 31 171 45 199 78 229 47 260 13 299 5"/>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#796e91" opacity=".34"/></pattern>
+  </defs>
+  <g id="primware"/>
+  <g id="lirion-dark"/>
+  <g id="primware-dark"/>
+  <g>
+    <g stroke="var(--ink)" opacity=".17">
+      <ellipse cx="304" cy="205" rx="276" ry="103" transform="rotate(-27 304 205)"/>
+      <ellipse cx="304" cy="205" rx="280" ry="163" transform="rotate(-27 304 205)"/>
+    </g>
+    <path d="M420 36h116v85H420zM48 240h105v91H48z" fill="url(#dots)"/>
+    <g fill="var(--contrast)"><circle cx="91" cy="108" r="7"/><circle cx="501" cy="292" r="6"/></g>
+    <g transform="translate(122 81) skewY(-6)" filter="url(#shadow)">
+      <rect x="10" y="15" width="370" height="249" rx="22" fill="var(--ink)" opacity=".16"/>
+      <rect width="370" height="249" rx="22" fill="var(--panel, url(#glass))" stroke="var(--rim, #fff)" stroke-width="2"/>
+      <g fill="var(--ink)">
+        <rect x="33" y="31" width="20" height="20" rx="6"/>
+        <rect x="64" y="36" width="91" height="9" rx="4.5" fill="var(--dark)" opacity=".7"/>
+        <circle cx="304" cy="41" r="4" opacity=".3"/><circle cx="318" cy="41" r="4" opacity=".5"/><circle cx="332" cy="41" r="4"/>
+      </g>
+      <path d="M38 45v-3m5 3v-8m5 8v-5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+      <g transform="translate(35 76)">
+        <path d="M0 0h300M0 35h300M0 70h300M0 105h300M0 140h300" stroke="var(--grid, #eae7ef)" stroke-dasharray="5 4"/>
+        <path d="M0 114 C27 110 33 75 58 80 S93 109 118 74 141 31 171 45 199 78 229 47 260 13 299 5V142H0Z" fill="var(--light)" opacity=".6" mask="url(#area)"/>
+        <use href="#chart" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="159" cy="41" r="13" fill="var(--ink)" opacity=".15"/>
+        <circle cx="159" cy="41" r="6" fill="var(--ink)" stroke="white" stroke-width="3"/>
+      </g>
+    </g>
+    <g transform="translate(50 192) skewY(7)" filter="url(#shadow)">
+      <rect width="157" height="117" rx="18" fill="var(--tile, var(--ink))"/>
+      <rect x="20" y="20" width="46" height="6" rx="3" fill="white" opacity=".75"/>
+      <path d="M112 32l9-9 5 5 11-11m-8 0h8v8" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <g stroke="white" stroke-width="12" stroke-linecap="round">
+        <path d="M26 91V74M68 91V65M110 91V59" opacity=".51"/>
+        <path d="M47 91V58M89 91V44M131 91V49"/>
+      </g>
+    </g>
+    <g transform="translate(369 186) skewY(-6)" filter="url(#shadow)">
+      <rect width="160" height="139" rx="20" fill="var(--dial, white)"/>
+      <g transform="rotate(-90 80 70)" stroke-width="19">
+        <circle cx="80" cy="70" r="42" stroke="var(--soft)"/>
+        <circle cx="80" cy="70" r="42" stroke="var(--ink)" stroke-dasharray="123 264"/>
+        <circle cx="80" cy="70" r="42" stroke="var(--contrast)" stroke-dasharray="70 264" stroke-dashoffset="-128"/>
+      </g>
+      <path d="M71 72l6 6 13-15" stroke="var(--ink)" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

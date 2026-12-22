@@ -6,7 +6,7 @@
 
 ## Description
 
-Foundational iDempiere extension for administrative processes and Application Dictionary customizations. It provides IMAP email-to-request processing, PostgreSQL materialized-view refresh, payment reporting data, and deployment of attached home-page templates through Lirionizer. Dictionary packages also extend SQL-expression fields and add legal paper formats.
+Foundational iDempiere extension for administrative processes and Application Dictionary customizations. It provides IMAP email-to-request processing, PostgreSQL materialized-view refresh, payment reporting data, and Lirion and Primware landing pages for the native iDempiere 13 home screen. Dictionary packages also extend SQL-expression fields and add legal paper formats.
 
 ## Contributors
 
@@ -22,7 +22,7 @@ Foundational iDempiere extension for administrative processes and Application Di
 ## Prerequisites
 
 - Java 17, commands `java` and `javac`.
-- iDempiere 12.
+- iDempiere 13.
 - PostgreSQL for `RefreshMaterializedView`, with a registered materialized view and the necessary database privileges.
 - An accessible IMAP mailbox for `RequestEMailProcessor`, with credentials and configured source/destination folders.
 
@@ -48,6 +48,7 @@ com.cdsoftware.base/src
             │   ├── ModelFactory.java
             │   └── ProcessFactory.java
             ├── process
+            │   ├── HomeTheme.java
             │   ├── Lirionizer.java
             │   ├── RefreshMaterializedView.java
             │   ├── RequestEMailProcessor.java
@@ -61,6 +62,15 @@ com.cdsoftware.base.test/src
 └── com
     └── cdsoftware
         └── lirionizer
+            ├── base
+            │   ├── BundleInfoTest.java
+            │   ├── CustomCalloutTest.java
+            │   ├── CustomEventTest.java
+            │   └── CustomProcessTest.java
+            ├── component
+            │   └── ComponentFactoriesTest.java
+            ├── process
+            │   └── HomeThemeTest.java
             ├── test
             │   ├── assertion
             │   │   └── Annotations.java
@@ -68,9 +78,12 @@ com.cdsoftware.base.test/src
             │       ├── RandomTestUtil.java
             │       └── ReflectionTestUtil.java
             └── util
+                ├── FileTemplateBuilderBehaviorTest.java
                 ├── FileTemplateBuilderTest.java
                 ├── KeyValueLoggerTest.java
+                ├── SqlBuilderBehaviorTest.java
                 ├── SqlBuilderTest.java
+                ├── TimestampUtilBehaviorTest.java
                 └── TimestampUtilTest.java
 ```
 
@@ -80,7 +93,7 @@ Java parameters below must match the installed Application Dictionary. Runtime c
 
 | Class | Purpose | Main parameters and requirements | Key logic and results |
 | --- | --- | --- | --- |
-| `Lirionizer` | Deploy attached home-page templates. | `Prefix` must match the attachment names; `jettyPath` is read but currently unused. Requires the process attachments, iDempiere home and writable destination files/directories. | Uses the iDempiere 12 server-plugin layout and build information. Copies HTML/JSP and properties files, sets `TemplatePath`, removes the previous prefix-template directory and extracts the attached ZIP under iDempiere home. It replaces existing resources. |
+| `Lirionizer` | Install the public landing pages and set the fallback brand before WebUI login. | Required `Prefix` accepts `lirion` or `primware`. The legacy `jettyPath` parameter remains unused. | Locates the server bundle through Equinox, installs branded resources and selects `cds-home.jsp` to render the native `idempiere-13.jsp`. Existing JSPs, the WebUI login and process attachments remain untouched. |
 | `RefreshMaterializedView` | Refresh a PostgreSQL materialized view. | Required `AD_Table_ID`; optional `IsConcurrent` defaults to false. | Resolves an active dictionary table, permits an alphanumeric/underscore identifier, checks `pg_matviews`, and checks for a unique index when concurrent mode is requested. Executes `REFRESH MATERIALIZED VIEW` and reports the mode and elapsed time. PostgreSQL enforces the complete concurrent-refresh and privilege requirements. |
 | `RequestEMailProcessor` | Create or update requests from IMAP messages. | Required usable `p_IMAPHost`, `p_IMAPUser`, `p_IMAPPwd` and folder settings `p_InboxFolder`, `p_RequestFolder`, `p_ErrorFolder`. Uses `R_RequestType_ID` or a default request type. Also reads `C_BPartner_ID`, `AD_User_ID`, `AD_Role_ID`, `SalesRep_ID`, `p_DefaultPriority`, `p_DefaultConfidentiality`, `p_NestInbox`, `HTMLAttachmentType`. | Processes messages in date order, checks duplicate Message-ID/sender/sent-date records, resolves senders, handles body/attachments and matches replies by normalized subject. Successful messages are copied to the request folder and deleted/expunged from the inbox. Messages without a sender are copied to the error folder; other exceptions follow the error path and must not be assumed archived successfully. |
 | `UnallocatedPayments` | Populate payment reporting data. | Optional `DateAcct` range, `IsReceipt` (`Y`/`N`) and `C_BPartner_ID`. When a start date is supplied, provide a usable end date. | Inserts client payment data from `C_Payment_v` into `T_CDS_C_Payment`, tagged by `AD_PInstance_ID`. Computes `allocatedamttodate` and `openamttodate` from active allocation headers. With a range, both payments and allocations are restricted to that range; this is not a cumulative historical balance as of the end date. The Java query does not restrict results to nonzero open amounts. Database errors are logged and the method returns an empty result. |
@@ -91,7 +104,7 @@ Factories scan their respective annotation packages, but the current plugin sour
 
 ### Application Dictionary Metadata (2Pack)
 
-Nine packages are included under `com.cdsoftware.base/META-INF`. Package versions represent dictionary updates and differ from the bundle's `12.0.0` version.
+Nine packages are included under `com.cdsoftware.base/META-INF`. Package versions represent dictionary updates and differ from the bundle's `13.0.0` version.
 
 | Package | Purpose and dictionary content |
 | --- | --- |
@@ -109,17 +122,52 @@ All four Java process classes have matching class entries in the included PackOu
 
 ### Configuration and Operational Notes
 
-- **Home-page templates:** Attach `<Prefix>.idempiere.html`, `<Prefix>.idempiere.jsp`, `<Prefix>.home.properties.template` and/or `<Prefix>.template.zip` to the Lirionizer process as needed. An attachment named `home.properties` has a separate destination under the server plugin's home resources. Existing HTML/JSP targets must exist. This version sets `TemplatePath` to `lirionTemplate/`; use a ZIP layout consistent with that path. Runtime build information determines the server-plugin directory.
+#### Lirionizer on iDempiere 13
+
+1. Verify the original `idempiere.jsp` dispatcher and `idempiere-13.jsp` are in the expanded `org.adempiere.server` bundle. If a previous installer replaced the dispatcher, restore it from the matching server release first. The server account needs write access to the expanded bundle root, `resources/templates/` and the configuration directory.
+2. Run **Lirionizer** with **Lirion** or **Primware**. The existing dictionary list supplies both values. The plugin ships the original brand logos from the 2.0.8 attachments and new styles under `home/`. It installs a shared `cds-home.jsp` adapter and `resources/templates/cds-home-mode.js`, plus both sets of static assets under `cds-lirion/` and `cds-primware/`. The 12.x ZIP and JSP attachments are ignored.
+3. Open the root URL in a fresh browser session. Verify the mobile menu, five resource links, console, monitor and **Iniciar sesión**. The default login route is `/webui/index.zul`. The original Bootstrap page still handles escaped labels, optional social links and the current year.
+4. Edit `home.properties` in the iDempiere home directory or the file specified by `-DPropertyHomeFile` to customize URLs, client text and social links. Set an optional social link to `NONE` to hide it. Provide matching `img_soc5.png` through `img_soc7.png` in the active theme or use `CustomImagePath` for extra networks. Switching brands retains custom values and replaces known defaults. The process manages `Homepage`, `TemplatePath` and `TemplateName`.
+5. Reapply after replacing the server bundle and on each application node. The first change to an existing configuration saves a sibling file ending in `.pre-lirionizer`. Restore it to revert, or remove the generated configuration if none existed before installation. Filesystem changes are independent of database rollback.
+
+##### System brand
+
+Run Lirionizer once per application node after installing this version. It publishes both brands in one operation. The existing `Prefix` parameter sets the fallback for installations without a valid System brand.
+
+Set the global `ZK_THEME` in System Configurator (System, organization `*`) to `prim` for Primware or `lirion` for Lirion. The public adapter follows the same JVM override and System setting as WebUI. After the configuration cache refreshes, reload the landing page and sign in again. Both identities ship in one optional theme fragment. Base needs neither the fragment nor a second brand setting. For any other value or an unavailable configuration, the brand installed by Lirionizer remains the fallback.
+
+The adapter changes the bundled logo paths, illustration, colors, default title, brand label, site and support links in the current response. It leaves custom links and labels, shared native properties and login routing intact.
+
+##### Landing page color mode
+
+The native dispatcher reads `Homepage=cds-home.jsp`. The adapter includes the installed `idempiere-13.jsp` and adds a synchronous, same-origin script before the closing head tag. The script applies the mode before the body renders. Both original JSPs and the login remain unchanged. Allow same-origin scripts and styles. The optional Prim fragment is not a bundle requirement.
+
+Keep the portal and WebUI on the **same scheme, hostname and port**. Only the desktop selector shared by Primware and Lirion writes `localStorage['prim.theme.mode']`. The landing page reads it on load, on return from browser history (`pageshow`) and when a different tab updates or clears it. Signing out does not require a second preference or a cookie.
+
+| Browser preference | Landing page |
+| --- | --- |
+| `light` or `dark` | Use that mode regardless of system or administrator defaults. |
+| `auto` | Follow `prefers-color-scheme: dark` and respond to changes. Use light if the media query is unavailable. |
+| Missing, invalid or blocked | Use the public System default below, otherwise light. |
+
+The adapter checks the JVM `ZK_THEME` override first, then System `ZK_THEME`. For `prim` or `lirion` with its dark stylesheet available on the active WebUI bundle, it checks only the active `AD_UserDef_Theme` row for the selected theme, System client and organization zero, with both role and user null or zero. Only `/css/modern-dark.css.dsp` selects dark. The browser receives one Boolean. There is no lookup by session, tenant, role or user. A missing resource or failed lookup falls back to light. After changing the System default, reload the portal without a saved preference. Existing explicit choices still take precedence.
+
+The shared palette and layout live in `home/template.css`. Each brand supplies its accents, logo treatment and illustration target in its own stylesheet. Reapply Lirionizer after upgrading from a static-only installation. To bypass the adapter, set `Homepage=idempiere-13.jsp` in the active home properties file. The next Lirionizer run reselects the adapter.
+
+Optional JavaScript regression tests run from the repository root with `node com.cdsoftware.base.test/web/mode.test.cjs`. They use only built-in Node modules and are separate from the Java build.
+
+#### Other processes
+
 - **Email processing:** The host supports `imap://host:port` or `imaps://host:port`. The plugin imports the runtime `javax.mail` APIs; verify the bundle resolves those packages. Configure the request type, mailbox folders, sender/default contact and optional role/representative settings. Reply matching is subject-based; it must not be treated as strict Message-ID threading.
 - **Materialized views:** Register the view in `AD_Table`. Schema-qualified names are not accepted by this implementation, and catalog checks do not qualify the schema. Verify the database search path and PostgreSQL prerequisites when enabling concurrent mode.
 - **Payment reporting:** Consume the generated rows using the current `AD_PInstance_ID`. The implementation does not clean prior rows before inserting. Review server logs if output is empty, and confirm whether the selected range matches the desired business interpretation.
 
 ## Instructions
 
-1. Deploy `com.cdsoftware.base` for iDempiere 12 using Java 17 and verify that its OSGi dependencies resolve.
+1. Deploy `com.cdsoftware.base` for iDempiere 13 using Java 17 and verify that its OSGi dependencies resolve.
 2. Refresh or restart the runtime. The bundle uses `Incremental2PackActivator`; verify the import log for the packaged dictionary updates rather than assuming that importing only the most recent ZIP is sufficient.
 3. Review installed process class names, parameters, report tables, role access and affected configuration records.
-4. Configure the selected feature using the settings above. For Lirionizer, review the attached resources and the files it will replace. For IMAP, confirm the source/archive folders and request type before enabling scheduled processing.
+4. Configure the selected feature using the settings above. For Lirionizer, check the server-wide configuration and selected brand. For IMAP, confirm the source/archive folders and request type before enabling scheduled processing.
 5. Run each required feature in the target environment and verify its output and logs before operational use.
 
 ## Extra Links

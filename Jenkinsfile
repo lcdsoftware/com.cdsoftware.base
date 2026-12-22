@@ -7,7 +7,7 @@ pipeline {
 
     environment {
         PLUGIN_NAME = 'com.cdsoftware.base'
-        IDEMPIERE_VERSION = '12.0.0'
+        IDEMPIERE_VERSION = '13.0.0'
 
         JUMP_HOST = 'cloud.primware.net'
         JUMP_PORT = '21022'
@@ -23,11 +23,20 @@ pipeline {
     }
 
     stages {
+        stage('Init') {
+            agent any
+            steps {
+                script {
+                    currentBuild.description = "${env.PLUGIN_NAME}-${env.IDEMPIERE_VERSION}.${env.BUILD_NUMBER}"
+                }
+            }
+        }
+
         stage('Validate') {
             agent {
                 docker {
-                    image 'carl0jgr/idempiere-source-builder:12'
-                    args "--entrypoint='' -v /var/jenkins_home/.m2:/m2 -e MAVEN_OPTS=-Dmaven.repo.local=/m2"
+                    image 'idempiereofficial/idempiere:source-release-13.0'
+                    args "--entrypoint='' ${env.IDEMPIERE_M2_CACHE_MOUNT ?: ''}"
                 }
             }
             steps {
@@ -39,13 +48,16 @@ pipeline {
         stage('Compile') {
             agent {
                 docker {
-                    image 'carl0jgr/idempiere-source-builder:12'
-                    args "--entrypoint='' -v /var/jenkins_home/.m2:/m2 -e MAVEN_OPTS=-Dmaven.repo.local=/m2"
+                    image 'idempiereofficial/idempiere:source-release-13.0'
+                    args "--entrypoint='' ${env.IDEMPIERE_M2_CACHE_MOUNT ?: ''}"
                 }
+            }
+            environment {
+                MAVEN_ARGS = '-B -Drevision=13.0.0-SNAPSHOT -DskipTests=false'
             }
             steps {
                 dir('target-platform') {
-                    git branch: '12.0',
+                    git branch: '13.0',
                         url: 'https://github.com/ingeint/idempiere-target-platform-plugin.git'
                     sh 'rm -f TargetPlatformPomGenerator*.class TargetPlatformPluginTagger*.class'
                     sh 'rm -rf target release'
@@ -122,6 +134,29 @@ printf 'JAR para despliegue: %s\\n' "$DEST"
                         sh 'rm -rf target release ../${PLUGIN_NAME}/target ../${PLUGIN_NAME}.test/target'
                     }
                 }
+            }
+        }
+
+        stage('Archive Readme') {
+            agent {
+                docker { image 'python:3.12-alpine' }
+            }
+            steps {
+                sh '''python3 -m pip install --quiet --target .readme-lib Markdown==3.7
+PYTHONPATH=.readme-lib python3 - <<'PYTHON'
+from pathlib import Path
+import markdown
+body = markdown.markdown(Path('README.md').read_text(), extensions=['tables', 'fenced_code'])
+Path('readme.html').write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>com.cdsoftware.base</title>
+<style>body{{background:#101522;color:#dae2f0;max-width:72rem;margin:auto;padding:2rem;font:16px/1.6 system-ui}}
+h1,h2,h3,h4{{color:white}} a,code{{color:#9cd8ff}} pre,table{{display:block;overflow:auto;background:#1a2334}}
+pre,th,td{{padding:1rem}} th,td{{border-bottom:1px solid #354259;text-align:left;vertical-align:top}}</style>
+<main>{body}</main></html>""")
+PYTHON'''
+                archiveArtifacts artifacts: 'readme.html', fingerprint: true
+                publishHTML([allowMissing: false, alwaysLinkToLastBuild: true, keepAll: true,
+                    reportDir: '.', reportFiles: 'readme.html', reportName: 'Project README'])
             }
         }
 

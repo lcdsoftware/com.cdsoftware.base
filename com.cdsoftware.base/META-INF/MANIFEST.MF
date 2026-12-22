@@ -3,11 +3,12 @@ Bundle-Category: idempiere-plugin
 Bundle-ManifestVersion: 2
 Bundle-Name: com.cdsoftware.base
 Bundle-SymbolicName: com.cdsoftware.base;singleton:=true
-Bundle-Version: 12.0.0.qualifier
+Bundle-Version: 13.0.0.qualifier
 Bundle-Vendor: cdsoftware
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Bundle-ActivationPolicy: lazy
 Require-Bundle: org.apache.commons.lang3,
+ org.eclipse.core.runtime;bundle-version="3.29.0",
  org.adempiere.base,
  org.adempiere.plugin.utils,
  org.adempiere.ui.zk,
@@ -21,7 +22,6 @@ Require-Bundle: org.apache.commons.lang3,
  zweb
 Import-Package: javax.mail;version="1.6.0",
  javax.mail.internet;version="[1.6.0,2.0.0]",
- org.eclipse.core.runtime;version="3.7.0",
  org.osgi.framework;version="1.10.0",
  org.osgi.service.event
 Service-Component: OSGI-INF/ModelFactory.xml,

@@ -1,0 +1,18 @@
+:root {
+    --accent: #5b548c;
+    --hover: #433d70;
+    --tint: #f1effc;
+    --wash: #eeecfc;
+    --glow: #dbd6ff;
+}
+.main-button::after { background-image: url("../images/dashboard.svg#primware"); }
+:root.cds-dark {
+    --accent: #7162b6;
+    --hover: #7968c4;
+    --link: #c0b3ff;
+    --tint: #322d50;
+    --wash: #27233f;
+    --glow: #463877;
+    --logo-filter: brightness(1.72);
+}
+.cds-dark .main-button::after { background-image: url("../images/dashboard.svg#primware-dark"); }
