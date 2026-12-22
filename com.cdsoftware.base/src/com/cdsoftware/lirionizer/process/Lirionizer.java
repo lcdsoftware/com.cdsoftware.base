@@ -72,7 +72,7 @@ public class Lirionizer extends CustomProcess {
 		if (override == null && (home == null || home.isBlank()))
 			throw new AdempiereException("No se encontró el directorio de iDempiere.");
 		Path configuration = override == null ? Path.of(home, "home.properties") : Path.of(override);
-		String brand = HomeTheme.install(prefix, webRoot, configuration.toAbsolutePath());
+		String brand = HomeTheme.install(prefix, webRoot, configuration.toAbsolutePath(), server.getVersion().toString());
 		return "Portadas instaladas. ZK_THEME selecciona prim o lirion. Para los demás temas se usará " + brand + ".";
 	}
 }

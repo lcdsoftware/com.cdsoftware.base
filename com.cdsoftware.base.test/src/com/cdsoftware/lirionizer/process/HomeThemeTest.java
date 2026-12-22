@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.util.zip.ZipInputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -156,6 +158,53 @@ class HomeThemeTest {
 		assertThrows(IOException.class, () -> HomeTheme.install("lirion", server, config));
 		assertThat(Files.readString(server.resolve("idempiere.jsp"))).isEqualTo("legacy");
 		assertThat(config).doesNotExist();
+	}
+
+	@Test
+	void recoversKnownLegacyDispatcherOnlyForTheMatchingBuild() throws IOException {
+		String build = "13.0.0.202612011317";
+		Path web = Files.createDirectories(server.resolve("runtime"));
+		Path nativeImages = Files.createDirectories(web.resolve("resources/templates/idempiere-13/images"));
+		for (String name : List.of("favicon.ico", "resource.png", "wiki.png", "support.png", "forum.png", "issue.png"))
+			Files.copy(original.resolve(name), nativeImages.resolve(name));
+		byte[] legacy;
+		try (InputStream in = HomeTheme.class.getResourceAsStream("/META-INF/2Pack_2.0.8.zip")) {
+			legacy = zipMember(zipMember(in.readAllBytes(), "com.cdsoftware.base/blobs/13.dat"), "primware.idempiere.jsp");
+		}
+		Path dispatcher = web.resolve("idempiere.jsp");
+		Files.write(dispatcher, legacy);
+		assertThrows(IOException.class, () -> HomeTheme.install("primware", web, config, "13.0.0.other"));
+		assertThat(Files.readAllBytes(dispatcher)).isEqualTo(legacy);
+		assertThat(config).doesNotExist();
+		HomeTheme.install("primware", web, config, build);
+		try (InputStream in = HomeTheme.class.getResourceAsStream("/home/native/" + build + "/idempiere.jsp")) {
+			assertThat(Files.readAllBytes(dispatcher)).isEqualTo(in.readAllBytes());
+		}
+		assertThat(web.resolve("idempiere-13.jsp")).exists();
+		try (var dirs = Files.list(server)) {
+			Path backup = dirs.filter(path -> path.getFileName().toString().startsWith("home-jsp-pre-lirionizer-"))
+					.findFirst().orElseThrow();
+			assertThat(Files.readAllBytes(backup.resolve("idempiere.jsp"))).isEqualTo(legacy);
+		}
+		assertThat(settings().getProperty("Homepage")).isEqualTo("cds-home.jsp");
+	}
+
+	@Test
+	void refusesUnknownCustomDispatcherEvenOnSupportedBuild() throws IOException {
+		Files.writeString(server.resolve("idempiere.jsp"), "custom installation");
+		assertThrows(IOException.class, () -> HomeTheme.install("primware", server, config, "13.0.0.202612011317"));
+		assertThat(Files.readString(server.resolve("idempiere.jsp"))).isEqualTo("custom installation");
+		assertThat(config).doesNotExist();
+	}
+
+	private static byte[] zipMember(byte[] archive, String name) throws IOException {
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
+			for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+				if (name.equals(entry.getName()))
+					return zip.readAllBytes();
+			}
+			throw new IOException("Missing " + name);
+		}
 	}
 
 	private Properties settings() throws IOException {

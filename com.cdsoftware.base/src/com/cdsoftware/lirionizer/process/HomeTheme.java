@@ -7,6 +7,9 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -18,21 +21,36 @@ final class HomeTheme {
 	private static final List<String> BRANDS = List.of("lirion", "primware");
 	private static final String TEMPLATES = "resources/templates/";
 	private static final String NATIVE = "idempiere-13";
+	// The recovery payload is pinned to the unmodified 13 daily build. Never
+	// substitute these files into another release or an unknown custom JSP.
+	private static final String RECOVERY_BUILD = "13.0.0.202612011317";
+	private static final List<String> LEGACY_DISPATCHERS = List.of(
+			"c55f26592fa5906d4060f936b67e9a3b93c24c96e23659820394e3e00e6a641f",
+			"d8f76042ee938a7f7532498bf81d3369a2bb717441b2382306bb97926e0d4532");
 
 	private HomeTheme() {
 	}
 
 	static synchronized String install(String prefix, Path server, Path config) throws IOException {
+		return install(prefix, server, config, null);
+	}
+
+	static synchronized String install(String prefix, Path server, Path config, String build) throws IOException {
 		String brand = prefix == null ? "" : prefix.strip().toLowerCase(Locale.ROOT);
 		if (!BRANDS.contains(brand))
 			throw new IllegalArgumentException("Seleccione Lirion o Primware.");
 		Path templates = server.resolve(TEMPLATES);
 		Path original = templates.resolve(NATIVE);
-		if (!Files.isRegularFile(server.resolve(NATIVE + ".jsp"))
-				|| !Files.readString(server.resolve("idempiere.jsp")).contains("Prop.HOMEPAGE"))
-			throw new IOException("Restaure las páginas originales de iDempiere 13 antes de aplicar el tema.");
 		if (Files.isSymbolicLink(config))
 			config = config.toRealPath();
+		if (!Files.isRegularFile(server.resolve(NATIVE + ".jsp"))
+				|| !Files.isRegularFile(server.resolve("idempiere.jsp"))
+				|| !Files.readString(server.resolve("idempiere.jsp")).contains("Prop.HOMEPAGE")) {
+			// Verify all assets before changing the live landing page.
+			for (String candidate : BRANDS)
+				loadAssets(candidate, original);
+			restoreKnownLegacy(server, config, build);
+		}
 
 		Properties current = new Properties();
 		boolean existing = Files.exists(config);
@@ -78,6 +96,54 @@ final class HomeTheme {
 			publish(config, bytes.toByteArray());
 		}
 		return name;
+	}
+
+	/**
+	 * Repairs only the byte-for-byte copies shipped by the previous Lirionizer.
+	 * The backup is outside the public bundle and is written before either JSP.
+	 */
+	private static void restoreKnownLegacy(Path server, Path config, String build) throws IOException {
+		Path dispatcher = server.resolve("idempiere.jsp");
+		Path nativePage = server.resolve(NATIVE + ".jsp");
+		if (!RECOVERY_BUILD.equals(build) || !Files.isRegularFile(dispatcher)
+				|| Files.isSymbolicLink(dispatcher) || Files.isSymbolicLink(nativePage))
+			throw recoveryRequired();
+		byte[] oldDispatcher = Files.readAllBytes(dispatcher);
+		byte[] originalDispatcher = resource("native/" + RECOVERY_BUILD + "/idempiere.jsp");
+		byte[] originalPage = resource("native/" + RECOVERY_BUILD + "/idempiere-13.jsp");
+		boolean legacy = LEGACY_DISPATCHERS.contains(sha256(oldDispatcher));
+		boolean nativeDispatcher = MessageDigest.isEqual(oldDispatcher, originalDispatcher);
+		if (!legacy && !nativeDispatcher)
+			throw recoveryRequired();
+		boolean missingPage = !Files.exists(nativePage);
+		if (!missingPage && (!Files.isRegularFile(nativePage)
+				|| !MessageDigest.isEqual(Files.readAllBytes(nativePage), originalPage)))
+			throw recoveryRequired();
+		Path backupParent = config.getParent();
+		if (backupParent == null || !Files.isDirectory(backupParent)
+				|| backupParent.toRealPath().startsWith(server.toRealPath()))
+			throw new IOException("No se puede respaldar el inicio fuera del directorio web.");
+		Path backup = Files.createTempDirectory(backupParent, "home-jsp-pre-lirionizer-");
+		Files.copy(dispatcher, backup.resolve("idempiere.jsp"));
+		if (!missingPage)
+			Files.copy(nativePage, backup.resolve("idempiere-13.jsp"));
+		if (missingPage)
+			publish(nativePage, originalPage);
+		if (legacy)
+			publish(dispatcher, originalDispatcher);
+	}
+
+	private static IOException recoveryRequired() {
+		return new IOException("Restaure las páginas originales de iDempiere 13 antes de aplicar el tema. "
+				+ "La recuperación automática requiere una compilación y una página anterior reconocidas.");
+	}
+
+	private static String sha256(byte[] content) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+		} catch (NoSuchAlgorithmException ex) {
+			throw new IllegalStateException(ex);
+		}
 	}
 
 	// Read the complete theme before touching an active installation. Ignore legacy attachments.
