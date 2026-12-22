@@ -161,8 +161,31 @@ class HomeThemeTest {
 	}
 
 	@Test
-	void recoversKnownLegacyDispatcherOnlyForTheMatchingBuild() throws IOException {
-		String build = "13.0.0.202612011317";
+	void recoversKnownLegacyDispatcherOnlyForTheMatchingRelease() throws IOException {
+		assertRecovery("13.0.0.202612011317");
+	}
+
+	@Test
+	void recoversLegacyDispatcherOnDemoNovemberBuild() throws IOException {
+		assertRecovery("13.0.0.202611011238");
+	}
+
+	@Test
+	void recoversLegacyDispatcherOnVerifiedOctoberBuild() throws IOException {
+		assertRecovery("13.0.0.202610011216");
+	}
+
+	@Test
+	void recoversLegacyDispatcherOnVerifiedNovember18Build() throws IOException {
+		assertRecovery("13.0.0.202611181538");
+	}
+
+	@Test
+	void recoversLegacyDispatcherOnAnotherRelease13DailyWithoutHardcodedQualifier() throws IOException {
+		assertRecovery("13.0.0.202612201517");
+	}
+
+	private void assertRecovery(String build) throws IOException {
 		Path web = Files.createDirectories(server.resolve("runtime"));
 		Path nativeImages = Files.createDirectories(web.resolve("resources/templates/idempiere-13/images"));
 		for (String name : List.of("favicon.ico", "resource.png", "wiki.png", "support.png", "forum.png", "issue.png"))
@@ -173,11 +196,11 @@ class HomeThemeTest {
 		}
 		Path dispatcher = web.resolve("idempiere.jsp");
 		Files.write(dispatcher, legacy);
-		assertThrows(IOException.class, () -> HomeTheme.install("primware", web, config, "13.0.0.other"));
+		assertThrows(IOException.class, () -> HomeTheme.install("primware", web, config, "14.0.0.202612011317"));
 		assertThat(Files.readAllBytes(dispatcher)).isEqualTo(legacy);
 		assertThat(config).doesNotExist();
 		HomeTheme.install("primware", web, config, build);
-		try (InputStream in = HomeTheme.class.getResourceAsStream("/home/native/" + build + "/idempiere.jsp")) {
+		try (InputStream in = HomeTheme.class.getResourceAsStream("/home/native/13.0.0.202612011317/idempiere.jsp")) {
 			assertThat(Files.readAllBytes(dispatcher)).isEqualTo(in.readAllBytes());
 		}
 		assertThat(web.resolve("idempiere-13.jsp")).exists();

@@ -21,9 +21,11 @@ final class HomeTheme {
 	private static final List<String> BRANDS = List.of("lirion", "primware");
 	private static final String TEMPLATES = "resources/templates/";
 	private static final String NATIVE = "idempiere-13";
-	// The recovery payload is pinned to the unmodified 13 daily build. Never
-	// substitute these files into another release or an unknown custom JSP.
-	private static final String RECOVERY_BUILD = "13.0.0.202612011317";
+	// The two native JSPs are release-13 resources, not daily-build-specific.
+	// Verified against upstream release-13 through c4fceddbd21472217ba6294c6b597922c878f191
+	// (2026-12-20) and the unmodified Oct 1, Nov 18 and Dec 1 distributions.
+	// Never restore another release or overwrite an unrecognized custom page.
+	private static final String RECOVERY_PAYLOAD = "13.0.0.202612011317";
 	private static final List<String> LEGACY_DISPATCHERS = List.of(
 			"c55f26592fa5906d4060f936b67e9a3b93c24c96e23659820394e3e00e6a641f",
 			"d8f76042ee938a7f7532498bf81d3369a2bb717441b2382306bb97926e0d4532");
@@ -105,20 +107,22 @@ final class HomeTheme {
 	private static void restoreKnownLegacy(Path server, Path config, String build) throws IOException {
 		Path dispatcher = server.resolve("idempiere.jsp");
 		Path nativePage = server.resolve(NATIVE + ".jsp");
-		if (!RECOVERY_BUILD.equals(build) || !Files.isRegularFile(dispatcher)
-				|| Files.isSymbolicLink(dispatcher) || Files.isSymbolicLink(nativePage))
-			throw recoveryRequired();
+		if (!isRecoveryRelease(build))
+			throw recoveryRequired("Versión de iDempiere no compatible con estos JSP: " + build);
+		if (!Files.isRegularFile(dispatcher) || Files.isSymbolicLink(dispatcher) || Files.isSymbolicLink(nativePage))
+			throw recoveryRequired("El dispatcher falta o alguno de los JSP no es un archivo ordinario.");
 		byte[] oldDispatcher = Files.readAllBytes(dispatcher);
-		byte[] originalDispatcher = resource("native/" + RECOVERY_BUILD + "/idempiere.jsp");
-		byte[] originalPage = resource("native/" + RECOVERY_BUILD + "/idempiere-13.jsp");
-		boolean legacy = LEGACY_DISPATCHERS.contains(sha256(oldDispatcher));
+		byte[] originalDispatcher = resource("native/" + RECOVERY_PAYLOAD + "/idempiere.jsp");
+		byte[] originalPage = resource("native/" + RECOVERY_PAYLOAD + "/idempiere-13.jsp");
+		String dispatcherHash = sha256(oldDispatcher);
+		boolean legacy = LEGACY_DISPATCHERS.contains(dispatcherHash);
 		boolean nativeDispatcher = MessageDigest.isEqual(oldDispatcher, originalDispatcher);
 		if (!legacy && !nativeDispatcher)
-			throw recoveryRequired();
+			throw recoveryRequired("Dispatcher personalizado/no reconocido; SHA-256: " + dispatcherHash);
 		boolean missingPage = !Files.exists(nativePage);
 		if (!missingPage && (!Files.isRegularFile(nativePage)
 				|| !MessageDigest.isEqual(Files.readAllBytes(nativePage), originalPage)))
-			throw recoveryRequired();
+			throw recoveryRequired("idempiere-13.jsp no coincide con el original verificado.");
 		Path backupParent = config.getParent();
 		if (backupParent == null || !Files.isDirectory(backupParent)
 				|| backupParent.toRealPath().startsWith(server.toRealPath()))
@@ -133,9 +137,21 @@ final class HomeTheme {
 			publish(dispatcher, originalDispatcher);
 	}
 
-	private static IOException recoveryRequired() {
+	/** Match the OSGi release, ignoring the daily build qualifier. */
+	private static boolean isRecoveryRelease(String build) {
+		if (build == null)
+			return false;
+		try {
+			org.osgi.framework.Version version = org.osgi.framework.Version.parseVersion(build);
+			return version.getMajor() == 13 && version.getMinor() == 0 && version.getMicro() == 0;
+		} catch (IllegalArgumentException invalid) {
+			return false;
+		}
+	}
+
+	private static IOException recoveryRequired(String reason) {
 		return new IOException("Restaure las páginas originales de iDempiere 13 antes de aplicar el tema. "
-				+ "La recuperación automática requiere una compilación y una página anterior reconocidas.");
+				+ "La recuperación automática requiere iDempiere 13.0.0 y una página anterior reconocida. " + reason);
 	}
 
 	private static String sha256(byte[] content) {
