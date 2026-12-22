@@ -3,6 +3,7 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
+        buildDiscarder(logRotator(artifactNumToKeepStr: '1'))
     }
 
     environment {
@@ -63,14 +64,13 @@ pipeline {
                     sh 'rm -rf target release'
                     sh './plugin-builder build ../${PLUGIN_NAME} ../${PLUGIN_NAME}.test'
                     sh '../ci/validate-artifacts.sh target "${BUILD_NUMBER}"'
-                    sh '../ci/package-artifacts.sh target release "${BRANCH_NAME}" "${BUILD_NUMBER}"'
-                    archiveArtifacts artifacts: 'release/*', fingerprint: true, allowEmptyArchive: false
                 }
 
                 // Como tambien se compila .test, seleccionar SOLO el JAR cuyo
                 // Bundle-SymbolicName corresponde al plugin principal.
                 sh '''#!/usr/bin/env bash
 set -Eeuo pipefail
+rm -rf dist
 mkdir -p dist
 shopt -s nullglob
 
@@ -116,8 +116,7 @@ cp -- "${MATCHES[0]}" "$DEST"
 printf '%s\\n' "${IDEMPIERE_VERSION}.${BUILD_NUMBER}" > dist/bundle-version.txt
 printf 'JAR para despliegue: %s\\n' "$DEST"
 '''
-                archiveArtifacts artifacts: 'dist/*.jar', fingerprint: true, allowEmptyArchive: false
-                stash name: 'idempiere-base-plugin', includes: 'dist/*.jar,dist/bundle-version.txt'
+                stash name: 'idempiere-base-plugin', includes: "dist/${env.PLUGIN_NAME}-${env.IDEMPIERE_VERSION}.${env.BUILD_NUMBER}.jar,dist/bundle-version.txt"
             }
             post {
                 always {
@@ -137,7 +136,7 @@ printf 'JAR para despliegue: %s\\n' "$DEST"
             }
         }
 
-        stage('Archive Readme') {
+        stage('Prepare README') {
             agent {
                 docker { image 'python:3.12-alpine' }
             }
@@ -154,9 +153,7 @@ h1,h2,h3,h4{{color:white}} a,code{{color:#9cd8ff}} pre,table{{display:block;over
 pre,th,td{{padding:1rem}} th,td{{border-bottom:1px solid #354259;text-align:left;vertical-align:top}}</style>
 <main>{body}</main></html>""")
 PYTHON'''
-                archiveArtifacts artifacts: 'readme.html', fingerprint: true
-                publishHTML([allowMissing: false, alwaysLinkToLastBuild: true, keepAll: true,
-                    reportDir: '.', reportFiles: 'readme.html', reportName: 'Project README'])
+                stash name: 'base-readme', includes: 'readme.html'
             }
         }
 
@@ -399,6 +396,37 @@ ssh "${LXC_OPTS[@]}" -p "$LXC_PORT" "$LXC_DEST" \\
     "bash '$REMOTE_RELEASES/deploy-base-osgi.sh' '$PLUGIN_NAME' '$VERSION' '$REMOTE_JAR' '$SHA' '$OSGI_PORT'"
 '''
                     }
+                }
+            }
+        }
+        // Publish only after compilation, test reporting, documentation and any
+        // applicable deployment have succeeded. Never archive test fragments.
+        stage('Publish Artifacts') {
+            when {
+                beforeAgent true
+                expression { currentBuild.currentResult == 'SUCCESS' }
+            }
+            agent any
+            steps {
+                dir('publish-base') {
+                    deleteDir()
+                    unstash 'idempiere-base-plugin'
+                    unstash 'base-readme'
+                    sh '''#!/usr/bin/env bash
+set -Eeuo pipefail
+JAR="${PLUGIN_NAME}-${IDEMPIERE_VERSION}.${BUILD_NUMBER}.jar"
+test -s readme.html
+test -s "dist/$JAR"
+(cd dist && sha256sum "$JAR" > SHA256SUMS && sha256sum -c SHA256SUMS)
+'''
+                    publishHTML([allowMissing: false, alwaysLinkToLastBuild: true, keepAll: false,
+                        reportDir: '.', reportFiles: 'readme.html', includes: 'readme.html', reportName: 'Project README'])
+                    archiveArtifacts(
+                        artifacts: "dist/${env.PLUGIN_NAME}-${env.IDEMPIERE_VERSION}.${env.BUILD_NUMBER}.jar,dist/SHA256SUMS,readme.html",
+                        fingerprint: true,
+                        allowEmptyArchive: false,
+                        onlyIfSuccessful: true
+                    )
                 }
             }
         }

@@ -164,6 +164,12 @@ Optional JavaScript regression tests run from the repository root with `node com
 
 ## Instructions
 
+### Release artifacts (Jenkins 13.0.0)
+
+Use **Last Successful Artifacts** in the Base `13.0.0` Jenkins job. The pipeline publishes only the installable `com.cdsoftware.base-13.0.0.<build>.jar`, its `SHA256SUMS`, and `readme.html`. Download the JAR and its checksum to the same directory on the installation workstation and verify it with `sha256sum -c SHA256SUMS` before installing. The test fragment is built and tested but is not published for installation. Prior artifact copies are discarded automatically; build history and test results remain available. No automatic deployment runs on this release branch.
+
+### Installation
+
 1. Deploy `com.cdsoftware.base` for iDempiere 13 using Java 17 and verify that its OSGi dependencies resolve.
 2. Refresh or restart the runtime. The bundle uses `Incremental2PackActivator`; verify the import log for the packaged dictionary updates rather than assuming that importing only the most recent ZIP is sufficient.
 3. Review installed process class names, parameters, report tables, role access and affected configuration records.
