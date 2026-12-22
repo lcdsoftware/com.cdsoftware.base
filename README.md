@@ -134,7 +134,7 @@ All four Java process classes have matching class entries in the included PackOu
 
 Run Lirionizer once per application node after installing this version. It publishes both brands in one operation. The existing `Prefix` parameter sets the fallback for installations without a valid System brand.
 
-Set the global `ZK_THEME` in System Configurator (System, organization `*`) to `prim` for Primware or `lirion` for Lirion. The public adapter follows the same JVM override and System setting as WebUI. After the configuration cache refreshes, reload the landing page and sign in again. Both identities ship in one optional theme fragment. Base needs neither the fragment nor a second brand setting. For any other value or an unavailable configuration, the brand installed by Lirionizer remains the fallback.
+Set the global `ZK_THEME` in System Configurator (System, organization `*`) to `prim` for Primware or `lirion` for Lirion. The public adapter follows the same JVM override and System setting as WebUI. After the configuration cache refreshes, reload the landing page and sign in again. Both identities ship in one optional [theme fragment](https://github.com/lcdsoftware/com.cdsoftware.theme/tree/master), whose split login and desktop use the same System theme setting. Base does not require the fragment or a second brand setting. For any other value or an unavailable configuration, the brand installed by Lirionizer remains the fallback.
 
 The adapter changes the bundled logo paths, illustration, colors, default title, brand label, site and support links in the current response. It leaves custom links and labels, shared native properties and login routing intact.
 
@@ -142,7 +142,7 @@ The adapter changes the bundled logo paths, illustration, colors, default title,
 
 The native dispatcher reads `Homepage=cds-home.jsp`. The adapter includes the installed `idempiere-13.jsp` and adds a synchronous, same-origin script before the closing head tag. The script applies the mode before the body renders. Both original JSPs and the login remain unchanged. Allow same-origin scripts and styles. The optional Prim fragment is not a bundle requirement.
 
-Keep the portal and WebUI on the **same scheme, hostname and port**. Only the desktop selector shared by Primware and Lirion writes `localStorage['prim.theme.mode']`. The landing page reads it on load, on return from browser history (`pageshow`) and when a different tab updates or clears it. Signing out does not require a second preference or a cookie.
+Keep the portal and WebUI on the **same scheme, hostname and port**. Only the desktop selector shared by Primware and Lirion writes `localStorage['prim.theme.mode']`. The landing page reads it on load, on return from browser history (`pageshow`) and when a different tab updates or clears it. The unified fragment also applies the same preference to the split login, including after sign-out. No additional mode setting or cookie is required.
 
 | Browser preference | Landing page |
 | --- | --- |
@@ -169,6 +169,16 @@ Optional JavaScript regression tests run from the repository root with `node com
 3. Review installed process class names, parameters, report tables, role access and affected configuration records.
 4. Configure the selected feature using the settings above. For Lirionizer, check the server-wide configuration and selected brand. For IMAP, confirm the source/archive folders and request type before enabling scheduled processing.
 5. Run each required feature in the target environment and verify its output and logs before operational use.
+
+### New installation with the unified Primware and LiriON theme
+
+Base and the [unified theme fragment](https://github.com/lcdsoftware/com.cdsoftware.theme/tree/master) remain separate OSGi artifacts. To configure the complete visual experience on a new iDempiere 13 installation:
+
+1. Install the Base JAR from the `13.0.0` branch and the `com.cdsoftware.theme.prim` fragment JAR from `master`. Do not install separate legacy Primware or Lirion fragments. Restart or refresh the runtime as needed; verify Base is ACTIVE, the fragment is RESOLVED and attached to the active WebUI host, and all Base incremental dictionary imports succeed.
+2. As System Administrator, import the [current standalone theme 2Pack](https://github.com/lcdsoftware/com.cdsoftware.theme/tree/master/2pack) using Pack In. Version 1.0.6 is cumulative and configures both split login mappings, the configuration form and its menu and translations. Install **only the latest ZIP**; preceding theme packages are retained in Git history. This is separate from Base's embedded incremental 2Packs, which remain unchanged. On an existing installation, reconcile any manually created theme mappings and preserve customized text and settings before importing. Review form access for the intended administrators.
+3. Open System Configurator and set the active global `ZK_THEME` record (System, organization `*`) to `prim` for Primware or `lirion` for LiriON. Remove any temporary JVM theme override. Configure the public System default dark stylesheet for the selected theme only if desired, via the theme configuration form. Explicit user browser choices (light/dark/automatic) take precedence.
+4. Run **Lirionizer** once per application node, choosing the desired fallback brand. The process publishes both public landing pages and the shared adapter without modifying the original JSPs. It is not executed automatically at bundle startup. Repeat only after replacing the server bundle or when an updated Base release changes the landing resources; switching the brand itself does not require another run or another Pack In.
+5. Reset the configuration cache if needed, sign out and open the server root URL and `/webui/index.zul` on the same origin. Verify the public landing page, split login, and authenticated desktop share the selected brand, and that their light/dark/automatic modes stay consistent. See the [theme README](https://github.com/lcdsoftware/com.cdsoftware.theme/blob/master/README.md) for login mapping details, the package checksum, and rollback instructions.
 
 ## Extra Links
 
